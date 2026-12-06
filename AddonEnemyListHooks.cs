@@ -5,6 +5,7 @@ using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Arrays;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace EnemyListDebuffs
@@ -91,9 +92,11 @@ namespace EnemyListDebuffs
             if (atkStage == null)
                 return;
 
-            var numArray = atkStage->GetNumberArrayData(NumberArrayType.EnemyList);
+            var enemies = GetEnemyNumbers(atkStage);
 
-            for (var i = 0; i < thisPtr->EnemyCount; i++)
+            // EnemyCount 是衍生欄位：只讀值、夾到 8 列，不拿來解參考。
+            var rowCount = Math.Min((int)thisPtr->EnemyCount, (int)AddonEnemyList.MaxEnemyCount);
+            for (var i = 0; i < rowCount; i++)
                 if (_plugin.UI.IsConfigOpen)
                 {
                     _plugin.StatusNodeManager.ForEachNode(node =>
@@ -108,14 +111,14 @@ namespace EnemyListDebuffs
                         continue;
                     }
 
-                    // GetNumberArrayData 在陣列尚未建立時回 null；CharacterManager.Instance() 不是指標型靜態位址、永不 null。
-                    if (numArray == null)
+                    // CharacterManager.Instance() 不是指標型靜態位址、永不 null。
+                    if (enemies == null)
                     {
                         _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
                         continue;
                     }
 
-                    var enemyObjectId = numArray->IntArray[8 + i * 6];
+                    var enemyObjectId = enemies->Enemies[i].EntityId;
                     var enemyChara = CharacterManager.Instance()->LookupBattleCharaByEntityId((uint)enemyObjectId);
 
                     if (enemyChara is null)
@@ -154,6 +157,18 @@ namespace EnemyListDebuffs
                 }
 
             _elapsed = 0;
+        }
+
+        // 陣列還沒建立或長度不足 EnemyListNumberArray 就回 null（不越界讀）。
+        // 刻意不看 ActiveInList：遊戲拿那一格決定該列的透明度（0xFF／0x99），列數由 EnemyCount 決定。
+        private static EnemyListNumberArray* GetEnemyNumbers(AtkStage* stage)
+        {
+            var numArray = stage->GetNumberArrayData(NumberArrayType.EnemyList);
+            if (numArray == null || numArray->IntArray == null
+                || numArray->AtkArrayData.Size < sizeof(EnemyListNumberArray) / sizeof(int))
+                return null;
+
+            return (EnemyListNumberArray*)numArray->IntArray;
         }
 
         // 已顯示、根節點已建立、ULD 已載入完成，三者皆真才可以碰節點。
