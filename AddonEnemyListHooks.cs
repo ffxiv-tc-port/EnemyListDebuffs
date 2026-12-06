@@ -70,7 +70,7 @@ namespace EnemyListDebuffs
             _elapsed += _timer.ElapsedMilliseconds;
             _timer.Restart();
 
-            if (_elapsed < _plugin.Config.UpdateInterval)
+            if (_elapsed < Math.Max(_plugin.Config.UpdateInterval, EnemyListDebuffsPluginConfig.MinUpdateInterval))
                 return;
 
             // 半重建期（進出副本／切區）節點樹不完整；AVE 攔不到，只能在解參考之前判斷，下一幀再做。
@@ -92,69 +92,72 @@ namespace EnemyListDebuffs
             if (atkStage == null)
                 return;
 
+            // 設定視窗開著：每個節點都顯示測試圖示（與列數無關，沒有敵人時也看得到）。
+            if (_plugin.UI.IsConfigOpen)
+            {
+                _plugin.StatusNodeManager.ForEachNode(node =>
+                    node.SetStatus(StatusNode.StatusNode.DefaultIconId, 20));
+                _elapsed = 0;
+                return;
+            }
+
             var enemies = GetEnemyNumbers(atkStage);
+            var localPlayerId = _plugin.ObjectTable.LocalPlayer?.GameObjectId;
 
             // EnemyCount 是衍生欄位：只讀值、夾到 8 列，不拿來解參考。
             var rowCount = Math.Min((int)thisPtr->EnemyCount, (int)AddonEnemyList.MaxEnemyCount);
             for (var i = 0; i < rowCount; i++)
-                if (_plugin.UI.IsConfigOpen)
+            {
+                if (localPlayerId is null)
                 {
-                    _plugin.StatusNodeManager.ForEachNode(node =>
-                        node.SetStatus(StatusNode.StatusNode.DefaultIconId, 20));
+                    _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
+                    continue;
                 }
-                else
+
+                // CharacterManager.Instance() 不是指標型靜態位址、永不 null。
+                if (enemies == null)
                 {
-                    var localPlayerId = _plugin.ObjectTable.LocalPlayer?.GameObjectId;
-                    if (localPlayerId is null)
-                    {
-                        _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
-                        continue;
-                    }
-
-                    // CharacterManager.Instance() 不是指標型靜態位址、永不 null。
-                    if (enemies == null)
-                    {
-                        _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
-                        continue;
-                    }
-
-                    var enemyObjectId = enemies->Enemies[i].EntityId;
-                    var enemyChara = CharacterManager.Instance()->LookupBattleCharaByEntityId((uint)enemyObjectId);
-
-                    if (enemyChara is null)
-                    {
-                        _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
-                        continue;
-                    }
-
-                    var targetStatus = enemyChara->GetStatusManager();
-                    if (targetStatus == null)
-                    {
-                        _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
-                        continue;
-                    }
-
-                    var statusArray = targetStatus->Status;
-
-                    var count = 0;
-
-                    // 有效格數是 30 或 60；下限維持原本的 30 格，避免有效格數異常小時少掃。
-                    var slotCount = Math.Clamp((int)targetStatus->NumValidStatuses, 30, statusArray.Length);
-                    for (var j = 0; j < slotCount; j++)
-                    {
-                        Status status = statusArray[j];
-                        if (status.StatusId == 0) continue;
-                        if (status.SourceObject.ObjectId != localPlayerId) continue;
-
-                        _plugin.StatusNodeManager.SetStatus(i, count, status.StatusId, (int)status.RemainingTime);
-                        count++;
-
-                        if (count == 4)
-                            break;
-                    }
-
-                    _plugin.StatusNodeManager.HideUnusedStatus(i, count);
+                    _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
+                    continue;
                 }
+
+                var enemyObjectId = enemies->Enemies[i].EntityId;
+                var enemyChara = CharacterManager.Instance()->LookupBattleCharaByEntityId((uint)enemyObjectId);
+
+                if (enemyChara is null)
+                {
+                    _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
+                    continue;
+                }
+
+                var targetStatus = enemyChara->GetStatusManager();
+                if (targetStatus == null)
+                {
+                    _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
+                    continue;
+                }
+
+                var statusArray = targetStatus->Status;
+
+                var count = 0;
+
+                // 有效格數是 30 或 60；下限維持原本的 30 格，避免有效格數異常小時少掃。
+                var slotCount = Math.Clamp((int)targetStatus->NumValidStatuses, 30, statusArray.Length);
+                for (var j = 0; j < slotCount; j++)
+                {
+                    Status status = statusArray[j];
+                    if (status.StatusId == 0) continue;
+                    if (status.SourceObject.ObjectId != localPlayerId) continue;
+
+                    _plugin.StatusNodeManager.SetStatus(i, count, status.StatusId, (int)status.RemainingTime);
+                    count++;
+
+                    if (count == 4)
+                        break;
+                }
+
+                _plugin.StatusNodeManager.HideUnusedStatus(i, count);
+            }
 
             _elapsed = 0;
         }

@@ -20,6 +20,9 @@ namespace EnemyListDebuffs
 #endif
         public bool IsConfigOpen => ConfigOpen;
 
+        // 拖動滑桿時每幀都會有變動：節點樣式每幀套，存檔等沒有控制項在拖動時才寫一次。
+        private bool _savePending;
+
         public EnemyListDebuffsPluginUI(EnemyListDebuffsPlugin p)
         {
             _plugin = p;
@@ -32,6 +35,9 @@ namespace EnemyListDebuffs
         {
             _plugin.Interface.UiBuilder.OpenConfigUi -= UiBuilder_OnOpenConfigUi;
             _plugin.Interface.UiBuilder.Draw -= UiBuilder_OnBuild;
+
+            if (_savePending)
+                _plugin.Config.Save();
         }
 
         public void ToggleConfig()
@@ -43,10 +49,16 @@ namespace EnemyListDebuffs
 
         public void UiBuilder_OnBuild()
         {
+            if (_savePending && !ImGui.IsAnyItemActive())
+            {
+                _savePending = false;
+                _plugin.Config.Save();
+            }
+
             if (!ConfigOpen)
                 return;
 
-            ImGui.SetNextWindowSize(new Vector2(420, 647), ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowSize(new Vector2(420, 647) * (ImGui.GetFontSize() / 16f), ImGuiCond.FirstUseEver);
 
             if (!ImGui.Begin(_plugin.Name, ref ConfigOpen, ImGuiWindowFlags.None))
             {
@@ -60,6 +72,8 @@ namespace EnemyListDebuffs
             {
                 needSave |= ImGui.Checkbox("啟用", ref _plugin.Config.Enabled);
                 needSave |= ImGui.InputInt("更新間隔（毫秒）", ref _plugin.Config.UpdateInterval, 10);
+                if (_plugin.Config.UpdateInterval < EnemyListDebuffsPluginConfig.MinUpdateInterval)
+                    _plugin.Config.UpdateInterval = EnemyListDebuffsPluginConfig.MinUpdateInterval;
                 if (ImGui.IsItemHovered())
                     ImGui.SetTooltip("狀態更新的間隔時間（毫秒）");
                 if (ImGui.Button("重設為預設值"))
@@ -98,7 +112,7 @@ namespace EnemyListDebuffs
             if (needSave)
             {
                 _plugin.StatusNodeManager.LoadConfig();
-                _plugin.Config.Save();
+                _savePending = true;
             }
 
             ImGui.End();
