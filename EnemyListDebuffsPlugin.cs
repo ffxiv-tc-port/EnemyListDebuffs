@@ -27,8 +27,6 @@ namespace EnemyListDebuffs
         public IAddonLifecycle AddonLifecycle { get; private set; } = null!;
         public IPluginLog PluginLog { get; private set; } = null!;
 
-    internal bool InPvp;
-
         public EnemyListDebuffsPlugin(
             IClientState clientState,
             ICommandManager commandManager, 
@@ -60,8 +58,6 @@ namespace EnemyListDebuffs
 
             UI = new EnemyListDebuffsPluginUI(this);
 
-            ClientState.TerritoryChanged += OnTerritoryChange;
-
             CommandManager.AddHandler("/eldebuffs", new CommandInfo(this.ToggleConfig)
             {
                 HelpMessage = "切換設定視窗。"
@@ -69,24 +65,11 @@ namespace EnemyListDebuffs
         }
         public void Dispose()
         {
-            ClientState.TerritoryChanged -= OnTerritoryChange;
             CommandManager.RemoveHandler("/eldebuffs");
 
             UI.Dispose();
             Hooks.Dispose();
             StatusNodeManager.Dispose();
-        }
-
-        private void OnTerritoryChange(ushort e)
-        {
-            try
-            {
-                InPvp = DataManager.GetExcelSheet<TerritoryType>().GetRow(e).IsPvpZone;
-            }
-            catch (KeyNotFoundException)
-            {
-                PluginLog.Warning("Could not get territory for current zone");
-            }
         }
 
         private void ToggleConfig(string command, string args)

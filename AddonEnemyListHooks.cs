@@ -50,7 +50,8 @@ namespace EnemyListDebuffs
             if (thisPtr == null)
                 return;
 
-            if (!_plugin.Config.Enabled || _plugin.InPvp)
+            // 在使用點讀 IsPvP：換區事件比 IsPvP 先觸發，換區處理器裡讀到的是上一區的值。
+            if (!_plugin.Config.Enabled || _plugin.ClientState.IsPvP)
             {
                 if (_timer.IsRunning)
                 {
@@ -117,15 +118,26 @@ namespace EnemyListDebuffs
                     var enemyObjectId = numArray->IntArray[8 + i * 6];
                     var enemyChara = CharacterManager.Instance()->LookupBattleCharaByEntityId((uint)enemyObjectId);
 
-                    if (enemyChara is null) continue;
+                    if (enemyChara is null)
+                    {
+                        _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
+                        continue;
+                    }
 
                     var targetStatus = enemyChara->GetStatusManager();
+                    if (targetStatus == null)
+                    {
+                        _plugin.StatusNodeManager.HideUnusedStatus(i, 0);
+                        continue;
+                    }
 
                     var statusArray = targetStatus->Status;
 
                     var count = 0;
 
-                    for (var j = 0; j < 30; j++)
+                    // 有效格數是 30 或 60；下限維持原本的 30 格，避免有效格數異常小時少掃。
+                    var slotCount = Math.Clamp((int)targetStatus->NumValidStatuses, 30, statusArray.Length);
+                    for (var j = 0; j < slotCount; j++)
                     {
                         Status status = statusArray[j];
                         if (status.StatusId == 0) continue;

@@ -14,7 +14,8 @@ namespace EnemyListDebuffs.StatusNode
         public const uint DefaultIconId = 210205;
 
         private uint _currentIconId = DefaultIconId;
-        private int _currentTimer = 60;
+        // 與 CreateDurationNode 的初始文字一致，否則剛好剩這個秒數的第一次顯示會不更新文字。
+        private int _currentTimer = 20;
 
         public void SetVisibility(bool enable)
         {
@@ -190,6 +191,7 @@ namespace EnemyListDebuffs.StatusNode
                 p.PluginLog.Debug("Failed to allocate memory for part");
                 IMemorySpace.Free(partsList, (ulong)sizeof(AtkUldPartsList));
                 newImageNode->AtkResNode.Destroy(true);
+                return null;
             }
 
             part->U = 0;
@@ -206,6 +208,7 @@ namespace EnemyListDebuffs.StatusNode
                 IMemorySpace.Free(part, (ulong)sizeof(AtkUldPart));
                 IMemorySpace.Free(partsList, (ulong)sizeof(AtkUldPartsList));
                 newImageNode->AtkResNode.Destroy(true);
+                return null;
             }
 
             asset->Id = 0;
