@@ -71,6 +71,7 @@ namespace EnemyListDebuffs
             if (ImGui.CollapsingHeader("一般", ImGuiTreeNodeFlags.DefaultOpen))
             {
                 needSave |= ImGui.Checkbox("啟用", ref _plugin.Config.Enabled);
+                ImGuiComponents.HelpMarker("設定視窗開啟時，會顯示測試節點以協助設定。");
                 needSave |= ImGui.InputInt("更新間隔（毫秒）", ref _plugin.Config.UpdateInterval, 10);
                 if (_plugin.Config.UpdateInterval < EnemyListDebuffsPluginConfig.MinUpdateInterval)
                     _plugin.Config.UpdateInterval = EnemyListDebuffsPluginConfig.MinUpdateInterval;
@@ -81,7 +82,6 @@ namespace EnemyListDebuffs
                     _plugin.Config.SetDefaults();
                     needSave = true;
                 }
-                ImGui.Text("設定視窗開啟時，會顯示測試節點以協助設定。");
             }
 
             if (ImGui.CollapsingHeader("節點群組", ImGuiTreeNodeFlags.DefaultOpen))
@@ -95,10 +95,10 @@ namespace EnemyListDebuffs
 
             if (ImGui.CollapsingHeader("節點", ImGuiTreeNodeFlags.DefaultOpen))
             {
-                ImGui.Text("建議維持圖示寬度：高度為 3:4 的比例以獲得最佳效果。");
                 needSave |= ImGui.SliderInt("圖示 X 偏移", ref _plugin.Config.IconX, -200, 200);
                 needSave |= ImGui.SliderInt("圖示 Y 偏移", ref _plugin.Config.IconY, -200, 200);
                 needSave |= ImGui.SliderInt("圖示寬度", ref _plugin.Config.IconWidth, 5, 100);
+                ImGuiComponents.HelpMarker("建議維持圖示寬度：高度為 3:4 的比例以獲得最佳效果。");
                 needSave |= ImGui.SliderInt("圖示高度", ref _plugin.Config.IconHeight, 5, 100);
                 needSave |= ImGui.SliderInt("持續時間 X 偏移", ref _plugin.Config.DurationX, -200, 200);
                 needSave |= ImGui.SliderInt("持續時間 Y 偏移", ref _plugin.Config.DurationY, -200, 200);
