@@ -118,7 +118,7 @@ namespace EnemyListDebuffs.StatusNode
         
         public void SetStatus(int statusIndex, uint id, int timer)
         {
-            if (statusIndex > NodePerGroupCount)
+            if (statusIndex >= NodePerGroupCount)
                 return;
 
             StatusNodes[statusIndex].SetStatus(id, timer);

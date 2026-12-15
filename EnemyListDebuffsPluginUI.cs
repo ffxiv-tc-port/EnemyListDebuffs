@@ -20,6 +20,9 @@ namespace EnemyListDebuffs
 #endif
         public bool IsConfigOpen => ConfigOpen;
 
+        // 拖動滑桿時每幀都會有變動：節點樣式每幀套，存檔等沒有控制項在拖動時才寫一次。
+        private bool _savePending;
+
         public EnemyListDebuffsPluginUI(EnemyListDebuffsPlugin p)
         {
             _plugin = p;
@@ -32,6 +35,9 @@ namespace EnemyListDebuffs
         {
             _plugin.Interface.UiBuilder.OpenConfigUi -= UiBuilder_OnOpenConfigUi;
             _plugin.Interface.UiBuilder.Draw -= UiBuilder_OnBuild;
+
+            if (_savePending)
+                _plugin.Config.Save();
         }
 
         public void ToggleConfig()
@@ -43,10 +49,16 @@ namespace EnemyListDebuffs
 
         public void UiBuilder_OnBuild()
         {
+            if (_savePending && !ImGui.IsAnyItemActive())
+            {
+                _savePending = false;
+                _plugin.Config.Save();
+            }
+
             if (!ConfigOpen)
                 return;
 
-            ImGui.SetNextWindowSize(new Vector2(420, 647), ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowSize(new Vector2(420, 647) * (ImGui.GetFontSize() / 16f), ImGuiCond.FirstUseEver);
 
             if (!ImGui.Begin(_plugin.Name, ref ConfigOpen, ImGuiWindowFlags.None))
             {
@@ -56,49 +68,51 @@ namespace EnemyListDebuffs
 
             bool needSave = false;
 
-            if (ImGui.CollapsingHeader("General", ImGuiTreeNodeFlags.DefaultOpen))
+            if (ImGui.CollapsingHeader("一般", ImGuiTreeNodeFlags.DefaultOpen))
             {
-                needSave |= ImGui.Checkbox("Enabled", ref _plugin.Config.Enabled);
-                needSave |= ImGui.InputInt("Update Interval (ms)", ref _plugin.Config.UpdateInterval, 10);
+                needSave |= ImGui.Checkbox("啟用", ref _plugin.Config.Enabled);
+                ImGuiComponents.HelpMarker("設定視窗開啟時，會顯示測試節點以協助設定。");
+                needSave |= ImGui.InputInt("更新間隔（毫秒）", ref _plugin.Config.UpdateInterval, 10);
+                if (_plugin.Config.UpdateInterval < EnemyListDebuffsPluginConfig.MinUpdateInterval)
+                    _plugin.Config.UpdateInterval = EnemyListDebuffsPluginConfig.MinUpdateInterval;
                 if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip("Interval between status updates in milliseconds");
-                if (ImGui.Button("Reset Config to Defaults"))
+                    ImGui.SetTooltip("狀態更新的間隔時間（毫秒）");
+                if (ImGui.Button("重設為預設值"))
                 {
                     _plugin.Config.SetDefaults();
                     needSave = true;
                 }
-                ImGui.Text("While config is open, test nodes are displayed to help with configuration.");
             }
 
-            if (ImGui.CollapsingHeader("Node Group", ImGuiTreeNodeFlags.DefaultOpen))
+            if (ImGui.CollapsingHeader("節點群組", ImGuiTreeNodeFlags.DefaultOpen))
             {
-                needSave |= ImGui.Checkbox("Fill From Right", ref _plugin.Config.FillFromRight);
-                needSave |= ImGui.SliderInt("X Offset", ref _plugin.Config.GroupX, -200, 200);
-                needSave |= ImGui.SliderInt("Y Offset", ref _plugin.Config.GroupY, -200, 200);
-                needSave |= ImGui.SliderInt("Node Spacing", ref _plugin.Config.NodeSpacing, -5, 30);
-                needSave |= ImGui.SliderFloat("Group Scale", ref _plugin.Config.Scale, 0.01F, 3.0F);
+                needSave |= ImGui.Checkbox("由右側開始填滿", ref _plugin.Config.FillFromRight);
+                needSave |= ImGui.SliderInt("X 偏移", ref _plugin.Config.GroupX, -200, 200);
+                needSave |= ImGui.SliderInt("Y 偏移", ref _plugin.Config.GroupY, -200, 200);
+                needSave |= ImGui.SliderInt("節點間距", ref _plugin.Config.NodeSpacing, -5, 30);
+                needSave |= ImGui.SliderFloat("群組縮放", ref _plugin.Config.Scale, 0.01F, 3.0F);
             }
 
-            if (ImGui.CollapsingHeader("Node", ImGuiTreeNodeFlags.DefaultOpen))
+            if (ImGui.CollapsingHeader("節點", ImGuiTreeNodeFlags.DefaultOpen))
             {
-                ImGui.Text("Try and maintain a 3:4 ratio of Icon Width:Icon Height for best results.");
-                needSave |= ImGui.SliderInt("Icon X Offset", ref _plugin.Config.IconX, -200, 200);
-                needSave |= ImGui.SliderInt("Icon Y Offset", ref _plugin.Config.IconY, -200, 200);
-                needSave |= ImGui.SliderInt("Icon Width", ref _plugin.Config.IconWidth, 5, 100);
-                needSave |= ImGui.SliderInt("Icon Height", ref _plugin.Config.IconHeight, 5, 100);
-                needSave |= ImGui.SliderInt("Duration X Offset", ref _plugin.Config.DurationX, -200, 200);
-                needSave |= ImGui.SliderInt("Duration Y Offset", ref _plugin.Config.DurationY, -200, 200);
-                needSave |= ImGui.SliderInt("Duration Font Size", ref _plugin.Config.FontSize, 1, 60);
-                needSave |= ImGui.SliderInt("Duration Padding", ref _plugin.Config.DurationPadding, -100, 100);
+                needSave |= ImGui.SliderInt("圖示 X 偏移", ref _plugin.Config.IconX, -200, 200);
+                needSave |= ImGui.SliderInt("圖示 Y 偏移", ref _plugin.Config.IconY, -200, 200);
+                needSave |= ImGui.SliderInt("圖示寬度", ref _plugin.Config.IconWidth, 5, 100);
+                ImGuiComponents.HelpMarker("建議維持圖示寬度：高度為 3:4 的比例以獲得最佳效果。");
+                needSave |= ImGui.SliderInt("圖示高度", ref _plugin.Config.IconHeight, 5, 100);
+                needSave |= ImGui.SliderInt("持續時間 X 偏移", ref _plugin.Config.DurationX, -200, 200);
+                needSave |= ImGui.SliderInt("持續時間 Y 偏移", ref _plugin.Config.DurationY, -200, 200);
+                needSave |= ImGui.SliderInt("持續時間字型大小", ref _plugin.Config.FontSize, 1, 60);
+                needSave |= ImGui.SliderInt("持續時間間距", ref _plugin.Config.DurationPadding, -100, 100);
 
-                needSave |= ImGui.ColorEdit4("Duration Text Color", ref _plugin.Config.DurationTextColor);
-                needSave |= ImGui.ColorEdit4("Duration Edge Color", ref _plugin.Config.DurationEdgeColor);
+                needSave |= ImGui.ColorEdit4("持續時間文字顏色", ref _plugin.Config.DurationTextColor);
+                needSave |= ImGui.ColorEdit4("持續時間邊框顏色", ref _plugin.Config.DurationEdgeColor);
             }
 
             if (needSave)
             {
                 _plugin.StatusNodeManager.LoadConfig();
-                _plugin.Config.Save();
+                _savePending = true;
             }
 
             ImGui.End();

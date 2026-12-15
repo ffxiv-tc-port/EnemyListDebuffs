@@ -18,6 +18,9 @@ namespace EnemyListDebuffs
         public bool Enabled = true;
         public int UpdateInterval = 100;
 
+        // 0 或負數＝每次 PreDraw 都全量更新；使用點與設定視窗都夾到這個下限。
+        public const int MinUpdateInterval = 16;
+
         // NodeGroup
         public int GroupX = -79;
         public int GroupY = 0;
